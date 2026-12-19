@@ -13,11 +13,17 @@ uv run python tools/ui.py --host 0.0.0.0 --port 8765 --no-browser
 ```
 
 The page shows the phone screen live, host and emulator health, and every
-setting below. Press **Start**, then answer with the **y / n / q** keys on the
-page or on your keyboard. In ask mode a comment box appears after `y`: send it
-as is, edit it, or choose **no comment**. **Stop** ends the run before the next
-like. The log streams under the controls, **prompts.txt** is editable, and
-liked-profile history is listed from `people/likes.log` when that folder exists.
+setting below. **Account settings** (account label, market, daily cap, vision
+API) and **Run settings** (mode, comment source, scroll depth) are saved to
+`settings.json` the moment you change them, and come back on the next visit;
+press **Start** and they are used for that run. Press **Start**, then answer
+with the **y / n / q** keys on the page or on your keyboard. In ask mode a
+comment box appears after `y`: send it as is, edit it, or choose **no
+comment**. A **Final approval** card then shows the composed like (photo and
+comment) with **Approve like**, **Skip** and **Stop**: the like is only sent
+after you approve it. **Stop** ends the run before the next like. The log
+streams under the controls, **prompts.txt** is editable, and liked-profile
+history is listed from `people/likes.log` when that folder exists.
 
 The server listens on 127.0.0.1 by default. Pass `--host 0.0.0.0` only on a
 trusted LAN or Tailscale network, and set `HINGE_DASHBOARD_TOKEN` so the page
@@ -40,7 +46,7 @@ either asks you or, in auto mode, likes it.
 
 | Mode | Flag | What happens on each profile |
 | --- | --- | --- |
-| Ask | (default) | Waits for `y` (like), `n` (skip) or `q` (quit). After `y` you can keep, rewrite or drop the comment |
+| Ask | (default) | Waits for `y` (like), `n` (skip) or `q` (quit). After `y` you can keep, rewrite or drop the comment, then a final approval card must be approved before the like is sent |
 | Auto | `--auto` | Pauses 4-12 s as if reading, then likes. Never skips |
 
 Both modes stop when today's likes reach `--cap`. `run` counts them from
@@ -59,6 +65,14 @@ In ask mode, after `y` the terminal shows:
 ```
 comment: 'love the lighting in this one' - enter to keep, type a new one, or - for none:
 ```
+
+then the final approval prompt:
+
+```
+approve: photo on-screen, comment 'love the lighting in this one' [y/n/q]
+```
+
+`y` sends the like, `n` skips to the next profile, `q` stops the run.
 
 The vision model reply is reduced to printable ASCII before typing. If the model
 call fails, the run logs it and uses a line from `prompts.txt` instead.

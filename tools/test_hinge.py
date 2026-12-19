@@ -126,9 +126,36 @@ def test_run_stops_when_asked_to(app):
 
 
 def test_restrictive_mode_lets_the_person_replace_the_comment(app):
-    answers = iter(["y", "nice sunset, where is this?", "y", "café?", "-", "q"])
+    answers = iter(["y", "nice sunset, where is this?", "y", "y", "café?", "-", "y", "q"])
     hinge.run(5, "list", False, ask=lambda q: next(answers), say=lambda m: None)
     assert app == ["nice sunset, where is this?", None]
+
+
+def test_approval_gate_asks_before_the_like_is_sent(app):
+    questions = []
+    answers = iter(["y", "", "y", "q"])
+
+    def ask(q):
+        questions.append(q)
+        return next(answers)
+
+    hinge.run(5, "list", False, ask=ask, say=lambda m: None)
+    approvals = [q for q in questions if q.startswith("approve: ")]
+    assert len(approvals) == 1
+    assert approvals[0].startswith("approve: photo on-screen, comment ")
+    assert len(app) == 1
+
+
+def test_final_approval_skip_skips_the_profile_without_liking(app):
+    answers = iter(["y", "", "n", "q"])
+    hinge.run(5, "list", False, ask=lambda q: next(answers), say=lambda m: None)
+    assert app == []
+
+
+def test_final_approval_stop_ends_the_run(app):
+    answers = iter(["y", "", "q"])
+    hinge.run(5, "list", False, ask=lambda q: next(answers), say=lambda m: None)
+    assert app == []
 
 
 def test_ascii_text_keeps_what_the_console_can_type():

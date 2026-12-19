@@ -33,6 +33,13 @@ stopped here, 1 photo(s) on screen. like one? [y/n/q] q
 - **Two modes.** Ask mode stops on each profile for `y`, `n` or `q`. Auto mode
   (`--auto`) likes every profile it scans. Both stop at a daily cap (default 5)
   that holds across runs.
+- **Final approval gate.** In ask mode, after the comment is chosen a final
+  card shows the composed like (photo and comment) with **Approve like**,
+  **Skip** and **Stop**. The like is only sent after an explicit approval.
+- **Account settings in the dashboard.** Account label, market, daily cap,
+  mode, comment source, vision provider and scroll depth are saved to
+  `settings.json` on this machine and reloaded on every visit, so the next run
+  starts with the same settings.
 - **Three comment sources.** A random line from [`prompts.txt`](prompts.txt), a
   comment a vision model writes about the chosen photo (`--model`), or no
   comment (`--no-comment`). In ask mode you can keep, rewrite or drop each one.

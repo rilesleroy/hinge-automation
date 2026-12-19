@@ -389,6 +389,19 @@ def liked_today():
     return sum(line.startswith(today) for line in LOG.read_text().splitlines()) if LOG.exists() else 0
 
 
+def approval_question(which, comment):
+    return f"approve: photo {which}, comment {comment!r} [y/n/q] "
+
+
+def confirm_like(which, comment, ask):
+    """Final gate in ask mode: only an explicit y sends the composed like."""
+    question = approval_question(which, comment)
+    while True:
+        ans = ask(question).strip().lower()
+        if ans in ("y", "n", "q"):
+            return ans
+
+
 def edit_comment(comment, ask, say):
     while True:
         typed = ask(f"comment: {comment!r} - enter to keep, type a new one, or - for none: ").strip()
@@ -473,6 +486,16 @@ def run(cap, source, full, auto=False, provider="auto", ask=input, say=print, st
             comment = model_comment(hy, provider, say) or comment
         if comment and not auto:
             comment = edit_comment(comment, ask, say)
+        if not auto:
+            verdict = confirm_like(which, comment, ask)
+            if verdict == "q":
+                shutil.rmtree(tmp)
+                return
+            if verdict == "n":
+                shutil.rmtree(tmp)
+                skip()
+                pause(2, 6)
+                continue
         say(f"liking the {which} photo: {comment or 'no comment'!r}")
         rose = send_like(open_sheet(hy, comment))
         ts = time.strftime("%Y-%m-%d %H:%M:%S")

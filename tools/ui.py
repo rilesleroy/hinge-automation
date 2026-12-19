@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 
 import hinge
 import launcher
+import settings
 
 PAGE = Path(__file__).with_name("ui.html")
 COOKIE = "hinge_dashboard_token"
@@ -40,6 +41,14 @@ def say(msg):
 def pending(question):
     if question.startswith("comment: "):
         return {"kind": "comment", "suggestion": ast.literal_eval(question[9:question.rindex(" - enter")])}
+    if question.startswith("approve: "):
+        body = question[len("approve: "):question.rindex(" [y/n/q] ")]
+        which, _, comment = body.partition(", comment ")
+        try:
+            comment = ast.literal_eval(comment)
+        except (ValueError, SyntaxError):
+            comment = None
+        return {"kind": "approve", "photo": which.removeprefix("photo "), "comment": comment or ""}
     return {"kind": "decide", "question": question.removesuffix(" [y/n/q] ")}
 
 
@@ -54,17 +63,20 @@ def ask(question):
 
 
 def start(opts):
+    saved = settings.load()
+    merged = {**saved, **{k: v for k, v in opts.items() if v is not None}}
+    merged = settings.clean(merged)
     with lock:
         if state["running"]:
             return
-        state.update(running=True, cap=int(opts["cap"]))
+        state.update(running=True, cap=int(merged["cap"]))
     stop.clear()
     while not answers.empty():
         answers.get_nowait()
 
     def work():
         try:
-            hinge.run(int(opts["cap"]), opts["source"], bool(opts["full"]), bool(opts["auto"]), opts["provider"],
+            hinge.run(int(merged["cap"]), merged["source"], bool(merged["full"]), bool(merged["auto"]), merged["provider"],
                       ask=ask, say=say, stopped=stop.is_set)
         except hinge.Stop as e:
             say(f"stopped: {e}")
@@ -210,6 +222,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(payload)
         elif path == "/prompts":
             self.reply({"text": hinge.COMMENTS.read_text(encoding="utf-8")})
+        elif path == "/api/settings":
+            self.reply(settings.load())
         elif path in ("/health", "/api/health", "/api/host"):
             self.reply(launcher.host_status())
         elif path == "/api/history":
@@ -263,6 +277,8 @@ class Handler(BaseHTTPRequestHandler):
             if error:
                 return self.reply({"error": error}, code=400)
             hinge.COMMENTS.write_text(body["text"].strip() + "\n", encoding="utf-8", newline="\n")
+        elif path == "/api/settings":
+            return self.reply(settings.save(body))
         elif path == "/api/emulator/start":
             try:
                 avd = str(body.get("avd") or os.environ.get("HINGE_AVD") or launcher.DEFAULT_AVD)

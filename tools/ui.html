@@ -140,7 +140,24 @@
           <button class="go" id="send">Send comment</button>
           <button class="ghost" id="bare">No comment</button>
         </div>
+        <p class="warn" id="approve-detail" hidden></p>
+        <div class="header-actions" id="approve-acts" hidden>
+          <button class="go" id="approve-send">Approve like</button>
+          <button class="ghost" id="approve-skip">Skip</button>
+          <button class="ghost" id="approve-stop">Stop</button>
+        </div>
         <div class="foot"><span><b id="today">0</b> <span id="of">of 5 today</span></span><span class="muted">daily cap holds across runs</span></div>
+      </div>
+      <div class="panel">
+        <h2>Account settings</h2>
+        <div class="row"><span>Account</span><input type="text" id="account" maxlength="80" placeholder="Your label, e.g. Riles main"></div>
+        <div class="row"><span>Market</span><input type="text" id="market" maxlength="80" placeholder="San Diego"></div>
+        <div class="row"><span>Daily cap</span><input type="number" id="cap" min="1" max="100" value="5"></div>
+        <p class="warn" id="cap-note"></p>
+        <div class="row"><span>Vision API</span>
+          <div class="seg" data-key="provider"><button data-value="auto">Auto</button><button data-value="claude-cli">Claude CLI</button><button data-value="openai">OpenAI</button><button data-value="anthropic">Anthropic</button></div>
+        </div>
+        <p class="muted" id="settings-note">Settings are saved to settings.json on this machine.</p>
       </div>
       <div class="panel">
         <h2>Run settings</h2>
@@ -154,8 +171,6 @@
         <div class="row"><span>Scroll</span>
           <div class="seg" data-key="full"><button data-value="false">Random depth</button><button data-value="true">Whole profile</button></div>
         </div>
-        <div class="row"><span>Daily cap</span><input type="number" id="cap" min="1" max="100" value="5"></div>
-        <p class="warn" id="cap-note"></p>
       </div>
       <div class="panel">
         <h2>Run log</h2>
@@ -190,9 +205,7 @@
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
-const settings = { auto: "false", source: "list", full: "false" };
-try { Object.assign(settings, JSON.parse(localStorage.getItem("hinge-settings") || "{}")); } catch (e) {}
-try { $("cap").value = localStorage.getItem("hinge-cap") || 5; } catch (e) {}
+const settings = { auto: "false", source: "list", full: "false", provider: "auto" };
 let running = false, pending = null, suggestion = "", today = 0, cap = 5, lastLine = "", screenUp = false, authRequired = false;
 
 function authHeaders(extra) {
@@ -230,24 +243,59 @@ document.querySelectorAll(".seg").forEach((seg) => seg.addEventListener("click",
   const b = e.target.closest("button");
   if (!b || running) return;
   settings[seg.dataset.key] = b.dataset.value;
-  try { localStorage.setItem("hinge-settings", JSON.stringify(settings)); } catch (err) {}
   paintSettings();
+  saveSettings();
 }));
-$("cap").addEventListener("input", paintSettings);
+$("cap").addEventListener("input", () => { paintSettings(); saveSettings(); });
+$("account").addEventListener("input", saveSettings);
+$("market").addEventListener("input", saveSettings);
 
 async function post(path, body) {
   return api(path, { method: "POST", body: JSON.stringify(body || {}) });
 }
 
+let saveTimer = null;
+function saveSettings() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const r = await post("/api/settings", {
+        account: $("account").value,
+        market: $("market").value,
+        cap: Number($("cap").value) || 5,
+        auto: settings.auto === "true",
+        source: settings.source,
+        full: settings.full === "true",
+        provider: settings.provider,
+      });
+      $("settings-note").textContent = r.error ? r.error : "Saved " + new Date().toLocaleTimeString();
+    } catch (e) {}
+  }, 250);
+}
+
+async function loadSettings() {
+  try {
+    const s = await api("/api/settings");
+    settings.auto = String(!!s.auto);
+    settings.source = s.source || "list";
+    settings.full = String(!!s.full);
+    settings.provider = s.provider || "auto";
+    $("account").value = s.account || "";
+    $("market").value = s.market || "";
+    $("cap").value = s.cap || 5;
+    paintSettings();
+  } catch (e) {}
+}
+
 $("go").addEventListener("click", () => {
   if (running) return post("/stop");
-  try { localStorage.setItem("hinge-cap", $("cap").value); } catch (e) {}
+  saveSettings();
   post("/start", {
     cap: Number($("cap").value) || 5,
     auto: settings.auto === "true",
     full: settings.full === "true",
     source: settings.source,
-    provider: "auto",
+    provider: settings.provider,
   });
 });
 
@@ -258,8 +306,11 @@ $("send").addEventListener("click", () => {
   answer(text === suggestion ? "" : text || "-");
 });
 $("bare").addEventListener("click", () => answer("-"));
+$("approve-send").addEventListener("click", () => answer("y"));
+$("approve-skip").addEventListener("click", () => answer("n"));
+$("approve-stop").addEventListener("click", () => answer("q"));
 document.addEventListener("keydown", (e) => {
-  if (!pending || pending.kind !== "decide" || e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+  if (!pending || !["decide", "approve"].includes(pending.kind) || e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
   const k = e.key.toLowerCase();
   if (!["y", "n", "q"].includes(k)) return;
   answer(k);
@@ -271,14 +322,21 @@ $("comment-text").addEventListener("keydown", (e) => {
 function render() {
   const decide = !!pending && pending.kind === "decide";
   const writing = !!pending && pending.kind === "comment";
+  const approving = !!pending && pending.kind === "approve";
   document.querySelectorAll("[data-answer]").forEach((b) => { b.disabled = !decide; });
   $("comment-text").hidden = !writing;
   $("comment-acts").hidden = !writing;
+  $("approve-acts").hidden = !approving;
+  $("approve-detail").hidden = !approving;
   if (writing) {
     suggestion = pending.suggestion;
     if ($("comment-text").value !== suggestion && document.activeElement !== $("comment-text")) $("comment-text").value = suggestion;
     $("lbl").textContent = "Tonight's line";
     $("line").textContent = "Keep, rewrite, or drop the comment.";
+  } else if (approving) {
+    $("lbl").textContent = "Final approval";
+    $("line").textContent = "Send this like?";
+    $("approve-detail").textContent = `photo: ${pending.photo || "on-screen"} · comment: ${pending.comment || "none"}`;
   } else if (decide) {
     $("lbl").textContent = "Like this one?";
     $("line").textContent = pending.question;
@@ -413,6 +471,7 @@ async function boot() {
       return;
     }
     $("login").classList.remove("on");
+    await loadSettings();
     paintSettings();
     poll();
     refreshScreen();

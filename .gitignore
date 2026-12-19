@@ -8,6 +8,7 @@ node_modules/
 dist/
 .pytest_cache/
 people/
+settings.json
 .claude/
 CLAUDE.local.md
 handoff.md

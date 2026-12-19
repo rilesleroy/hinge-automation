@@ -1,6 +1,7 @@
 import json
 import os
 import threading
+import time
 from http.client import HTTPConnection
 from pathlib import Path
 
@@ -14,6 +15,10 @@ def test_pending_reads_run_questions():
         "kind": "decide", "question": "stopped here, 2 photo(s) on screen. like one?"}
     q = "comment: \"it's lovely - really\" - enter to keep, type a new one, or - for none: "
     assert ui.pending(q) == {"kind": "comment", "suggestion": "it's lovely - really"}
+    assert ui.pending("approve: photo on-screen, comment 'hello there' [y/n/q] ") == {
+        "kind": "approve", "photo": "on-screen", "comment": "hello there"}
+    assert ui.pending("approve: photo first, comment None [y/n/q] ") == {
+        "kind": "approve", "photo": "first", "comment": ""}
 
 
 def test_prompts_error_rejects_untypeable_lines():
@@ -136,3 +141,42 @@ def test_prompts_post_validates_ascii(server):
     assert status == 200
     status, _, data, _ = request(server, "POST", "/prompts", {"text": "nope ❤\n"})
     assert status == 400
+
+
+def test_settings_endpoints_persist(server, monkeypatch, tmp_path):
+    path = tmp_path / "settings.json"
+    monkeypatch.setattr(ui.settings, "PATH", path)
+
+    status, _, data, _ = request(server, "GET", "/api/settings")
+    assert status == 200
+    assert json.loads(data)["cap"] == 5
+    assert json.loads(data)["source"] == "list"
+
+    body = {"account": "Riles main", "market": "San Diego", "cap": 12, "auto": True,
+            "source": "model", "full": True, "provider": "openai"}
+    status, _, data, _ = request(server, "POST", "/api/settings", body)
+    assert status == 200
+    assert json.loads(data) == body
+    assert json.loads(path.read_text()) == body
+
+    status, _, data, _ = request(server, "GET", "/api/settings")
+    assert json.loads(data)["account"] == "Riles main"
+
+    status, _, data, _ = request(server, "POST", "/api/settings", {"cap": 0, "source": "video"})
+    saved = json.loads(data)
+    assert saved["cap"] == 1
+    assert saved["source"] == "list"
+
+
+def test_start_falls_back_to_saved_settings(server, monkeypatch, tmp_path):
+    monkeypatch.setattr(ui.settings, "PATH", tmp_path / "settings.json")
+    ui.settings.save({"cap": 7, "source": "none", "auto": True, "full": True, "provider": "openai"})
+    calls = []
+    monkeypatch.setattr(ui.hinge, "run",
+                        lambda cap, source, full, auto, provider, **kw: calls.append((cap, source, full, auto, provider)))
+    status, _, data, _ = request(server, "POST", "/start", {})
+    assert status == 200
+    deadline = time.time() + 5
+    while not calls and time.time() < deadline:
+        time.sleep(0.05)
+    assert calls == [(7, "none", True, True, "openai")]
