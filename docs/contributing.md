@@ -2,17 +2,17 @@
 
 ## Set up
 
-```powershell
+```bash
 pip install uv
 uv sync
-cd dating-assistant; npm install; cd ..
+cd dating-assistant && npm install && cd ..
 ```
 
 ## Tests
 
-```powershell
+```bash
 uv run pytest capture tools
-cd dating-assistant; npm test
+cd dating-assistant && npm test
 ```
 
 The `tools/` tests build synthetic profile pages from `tools/heart.png` and

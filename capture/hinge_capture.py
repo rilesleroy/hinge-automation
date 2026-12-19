@@ -15,6 +15,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from desktop import hotkeys_available, list_windows, to_clipboard, window_png, window_region
+
 def load_env(path: Path) -> None:
     if not path.exists():
         return
@@ -150,110 +152,6 @@ def load_preferences(conn: sqlite3.Connection) -> str:
     if not rows:
         return "The user has not saved any preferences yet."
     return "\n".join(f"- {r['category']}: {r['value']}" for r in rows)
-
-
-def window_region(title: str) -> tuple[int, int, int, int]:
-    import ctypes
-    from ctypes import wintypes
-
-    user32 = ctypes.windll.user32
-    user32.SetProcessDPIAware()
-    matches: list[tuple[int, str]] = []
-
-    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-    def visit(hwnd, _):
-        if not user32.IsWindowVisible(hwnd):
-            return True
-        length = user32.GetWindowTextLengthW(hwnd)
-        if not length:
-            return True
-        buf = ctypes.create_unicode_buffer(length + 1)
-        user32.GetWindowTextW(hwnd, buf, length + 1)
-        if title.lower() in buf.value.lower():
-            matches.append((hwnd, buf.value))
-        return True
-
-    user32.EnumWindows(visit, 0)
-    if not matches:
-        raise RuntimeError(f"no visible window matching {title!r} - is scrcpy running?")
-    hwnd, found = matches[0]
-    rect = wintypes.RECT()
-    origin = wintypes.POINT(0, 0)
-    user32.GetClientRect(hwnd, ctypes.byref(rect))
-    user32.ClientToScreen(hwnd, ctypes.byref(origin))
-    if rect.right < 50 or rect.bottom < 50:
-        raise RuntimeError(f"window {found!r} is {rect.right}x{rect.bottom} - minimized?")
-    return (origin.x, origin.y, rect.right, rect.bottom)
-
-
-def list_windows() -> None:
-    import ctypes
-    from ctypes import wintypes
-
-    user32 = ctypes.windll.user32
-    user32.SetProcessDPIAware()
-
-    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-    def visit(hwnd, _):
-        length = user32.GetWindowTextLengthW(hwnd)
-        if user32.IsWindowVisible(hwnd) and length:
-            buf = ctypes.create_unicode_buffer(length + 1)
-            user32.GetWindowTextW(hwnd, buf, length + 1)
-            print(f"  {buf.value}")
-        return True
-
-    print("visible windows:")
-    user32.EnumWindows(visit, 0)
-
-
-def window_png(title: str) -> bytes:
-    import ctypes
-    from ctypes import wintypes
-
-    from PIL import Image
-
-    u32, gdi = ctypes.windll.user32, ctypes.windll.gdi32
-    u32.SetProcessDPIAware()
-    u32.FindWindowW.restype = wintypes.HWND
-    u32.GetDC.restype = wintypes.HDC
-    u32.GetDC.argtypes = [wintypes.HWND]
-    u32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
-    u32.PrintWindow.argtypes = [wintypes.HWND, wintypes.HDC, wintypes.UINT]
-    gdi.CreateCompatibleDC.restype = wintypes.HDC
-    gdi.CreateCompatibleDC.argtypes = [wintypes.HDC]
-    gdi.CreateCompatibleBitmap.restype = wintypes.HBITMAP
-    gdi.CreateCompatibleBitmap.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
-    gdi.SelectObject.restype = wintypes.HGDIOBJ
-    gdi.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
-    gdi.GetDIBits.argtypes = [wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
-    gdi.DeleteObject.argtypes = [wintypes.HGDIOBJ]
-    gdi.DeleteDC.argtypes = [wintypes.HDC]
-
-    hwnd = u32.FindWindowW(None, title)
-    if not hwnd:
-        raise RuntimeError(f"no window titled {title!r} - is the emulator running?")
-    rect = wintypes.RECT()
-    u32.GetClientRect(hwnd, ctypes.byref(rect))
-    w, h = rect.right, rect.bottom
-    if w < 50 or h < 50:
-        raise RuntimeError(f"window {title!r} is {w}x{h} - minimized?")
-    hdc = u32.GetDC(hwnd)
-    mdc = gdi.CreateCompatibleDC(hdc)
-    bmp = gdi.CreateCompatibleBitmap(hdc, w, h)
-    try:
-        gdi.SelectObject(mdc, bmp)
-        if not u32.PrintWindow(hwnd, mdc, 3):
-            raise RuntimeError(f"could not capture window {title!r}")
-        header = (ctypes.c_uint32 * 10)(40, w, (-h) & 0xFFFFFFFF, 1 | (32 << 16), 0, 0, 0, 0, 0, 0)
-        buf = ctypes.create_string_buffer(w * h * 4)
-        gdi.GetDIBits(mdc, bmp, 0, h, buf, header, 0)
-    finally:
-        gdi.DeleteObject(bmp)
-        gdi.DeleteDC(mdc)
-        u32.ReleaseDC(hwnd, hdc)
-    out = io.BytesIO()
-    Image.frombuffer("RGBA", (w, h), buf, "raw", "BGRA", 0, 1).convert("RGB").save(out, "PNG")
-    return out.getvalue()
 
 
 def grab(region: tuple[int, int, int, int] | None, monitor: int) -> bytes:
@@ -484,31 +382,6 @@ def persist(conn: sqlite3.Connection, data: dict) -> tuple[int, bool]:
     return profile_id, seen_before
 
 
-def to_clipboard(text: str) -> None:
-    import ctypes
-    from ctypes import wintypes
-
-    u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
-    k32.GlobalAlloc.restype = wintypes.HGLOBAL
-    k32.GlobalLock.restype = ctypes.c_void_p
-    k32.GlobalLock.argtypes = [wintypes.HGLOBAL]
-    k32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
-    u32.SetClipboardData.restype = wintypes.HANDLE
-    u32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
-
-    data = text.encode("utf-16-le") + b"\x00\x00"
-    handle = k32.GlobalAlloc(0x2000, len(data))
-    ctypes.memmove(k32.GlobalLock(handle), data, len(data))
-    k32.GlobalUnlock(handle)
-    if not u32.OpenClipboard(None):
-        raise RuntimeError("could not open the clipboard - another app is holding it")
-    try:
-        u32.EmptyClipboard()
-        u32.SetClipboardData(13, handle)
-    finally:
-        u32.CloseClipboard()
-
-
 def report(data: dict, profile_id: int, seen_before: bool) -> None:
     who = data.get("name") or "unnamed"
     age = data.get("age") or "?"
@@ -588,6 +461,12 @@ def main() -> int:
         run_once(conn, region, args.monitor, args.image, args.window, provider)
         return 0
 
+    ok, reason = hotkeys_available()
+    if not ok:
+        print(reason, file=sys.stderr)
+        print("falling back to --once is available; global hotkeys are optional on this host.", file=sys.stderr)
+        return 1
+
     from pynput import keyboard
 
     source = f"window {args.window!r}" if args.window else (f"region {region}" if region else f"monitor {args.monitor}")
@@ -603,8 +482,12 @@ def main() -> int:
         except Exception as exc:
             print(f"failed: {exc}", file=sys.stderr)
 
-    with keyboard.GlobalHotKeys({args.hotkey: fire}) as listener:
-        listener.join()
+    try:
+        with keyboard.GlobalHotKeys({args.hotkey: fire}) as listener:
+            listener.join()
+    except Exception as exc:
+        print(f"global hotkeys failed: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

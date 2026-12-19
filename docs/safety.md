@@ -18,8 +18,8 @@ account. The authors are not affiliated with Hinge or Match Group.
 
 ## What the tool will not do
 
-- Run in the background or on a schedule. A run lasts until the cap, `q`,
-  **Stop** or Ctrl+C.
+- Run the like loop in the background or on a schedule. A run lasts until the
+  cap, `q`, **Stop** or Ctrl+C. The daily cap and Stop cannot be bypassed.
 - Send messages in chats.
 - Tap Rose, Boost, HingeX, subscription or any purchase control. When the
   "Send a Rose instead?" sheet appears, it taps **Send Like anyway**.

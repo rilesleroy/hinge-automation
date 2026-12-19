@@ -121,7 +121,7 @@ stands in a random 4-12 s reading pause instead.
 
 - Hinge marks its screens secure (`FLAG_SECURE`), so in-device screenshots are
   black. The tool does not try to disable that. It reads the emulator window
-  on the Windows host instead, the same pixels you see.
+  on the host desktop instead, the same pixels you see.
 - The screenshot sent to the vision model for `--model` comments comes from the
   same host-side grab. Nothing inside the emulator takes it.
 - No `adb shell` command, accessibility service or UI dump runs while liking.

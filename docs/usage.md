@@ -4,29 +4,33 @@ All commands run from the repository root. Hinge must be open on the
 **Discover** tab. The emulator window can sit behind other windows, but must
 not be minimized.
 
-## The web front end
+## The web dashboard
 
-```powershell
-uv run python tools\ui.py              # opens http://127.0.0.1:8765/ in your browser
-uv run python tools\ui.py --port 9000 --no-browser
+```bash
+uv run python tools/ui.py              # opens http://127.0.0.1:8765/ in your browser
+uv run python tools/ui.py --port 9000 --no-browser
+uv run python tools/ui.py --host 0.0.0.0 --port 8765 --no-browser
 ```
 
-The page shows the phone screen live and every setting below. Press **Start**,
-then answer with the **y / n / q** keys on the page or on your keyboard. In ask
-mode a comment box appears after `y`: send it as is, edit it, or choose
-**no comment**. **Stop** ends the run before the next like. The log streams
-under the controls, and **My comment list** edits `prompts.txt`.
+The page shows the phone screen live, host and emulator health, and every
+setting below. Press **Start**, then answer with the **y / n / q** keys on the
+page or on your keyboard. In ask mode a comment box appears after `y`: send it
+as is, edit it, or choose **no comment**. **Stop** ends the run before the next
+like. The log streams under the controls, **prompts.txt** is editable, and
+liked-profile history is listed from `people/likes.log` when that folder exists.
 
-The server listens on 127.0.0.1 only.
+The server listens on 127.0.0.1 by default. Pass `--host 0.0.0.0` only on a
+trusted LAN or Tailscale network, and set `HINGE_DASHBOARD_TOKEN` so the page
+asks for that token before any API call.
 
 ## `run` in the terminal
 
-```powershell
-uv run python tools\hinge.py run                   # ask mode, comment from prompts.txt
-uv run python tools\hinge.py run --model           # comment written by a vision model
-uv run python tools\hinge.py run --no-comment      # no comment
-uv run python tools\hinge.py run --auto            # like without asking
-uv run python tools\hinge.py run --full --cap 3    # scan whole profiles, at most 3 likes today
+```bash
+uv run python tools/hinge.py run                   # ask mode, comment from prompts.txt
+uv run python tools/hinge.py run --model           # comment written by a vision model
+uv run python tools/hinge.py run --no-comment      # no comment
+uv run python tools/hinge.py run --auto            # like without asking
+uv run python tools/hinge.py run --full --cap 3    # scan whole profiles, at most 3 likes today
 ```
 
 For each profile, `run` scrolls back to the top, scrolls down through it, then
@@ -93,6 +97,10 @@ in your shell win over the file.
 | `HINGE_OPENAI_MODEL` | `gpt-5.4-mini` | model for `openai` |
 | `HINGE_AVD` | `Medium_Phone_API_35` | AVD name, used to find the emulator window |
 | `HINGE_CONSOLE_PORT` | `5554` | emulator console port |
+| `HINGE_SDK_ROOT`, `ANDROID_HOME` | platform default | Android SDK used by the launchers |
+| `HINGE_DASHBOARD_HOST` | `127.0.0.1` | dashboard bind address |
+| `HINGE_DASHBOARD_PORT` | `8765` | dashboard port |
+| `HINGE_DASHBOARD_TOKEN` | unset | optional dashboard token |
 
 `auto` picks the Anthropic API if `ANTHROPIC_API_KEY` is set, then OpenAI if
 `OPENAI_API_KEY` is set, then the `claude` CLI. The CLI uses your Claude Code
@@ -134,9 +142,9 @@ people/
 
 ## Tests
 
-```powershell
+```bash
 uv run pytest capture tools
-cd dating-assistant; npm test
+cd dating-assistant && npm test
 ```
 
 No test touches the network, a model or the emulator.
