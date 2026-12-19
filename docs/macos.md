@@ -26,15 +26,19 @@ named `Medium_Phone_API_35`.
 
 ## Screen Recording permission
 
-If capture fails with a Screen Recording message:
+The screen is read from the emulator window with `screencapture`, which needs
+**Screen Recording** for the app that started Python (Terminal, Cursor, iTerm,
+Hermes). If that permission is missing, `screencapture` fails and the tool
+automatically falls back to `adb exec-out screencap -p`, which reads the frame
+from the emulator itself and needs no macOS permission at all. Set
+`HINGE_CAPTURE=adb` to skip the window capture entirely.
+
+If you do want window capture:
 
 1. Open **System Settings → Privacy & Security → Screen Recording**
-2. Enable the app that started Python (Terminal, Cursor, iTerm)
+2. Enable the app that started Python
 3. Quit and reopen that app
 4. Run the dashboard or `uv run python tools/hinge.py shot` again
-
-Without that permission, `screencapture` returns an empty image and the tool
-stops instead of guessing.
 
 ## Hotkeys
 

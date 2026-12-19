@@ -158,6 +158,22 @@ def test_final_approval_stop_ends_the_run(app):
     assert app == []
 
 
+def test_screen_falls_back_to_adb_when_no_window(monkeypatch):
+    def no_window(title):
+        raise RuntimeError("no visible window")
+    monkeypatch.delenv("HINGE_CAPTURE", raising=False)
+    monkeypatch.setattr(hinge, "window_png", no_window)
+    monkeypatch.setattr(hinge, "device_png", lambda: b"ADB")
+    assert hinge.screen() == b"ADB"
+
+
+def test_adb_capture_is_used_when_asked(monkeypatch):
+    monkeypatch.setenv("HINGE_CAPTURE", "adb")
+    monkeypatch.setattr(hinge, "window_png", lambda title: b"WINDOW")
+    monkeypatch.setattr(hinge, "device_png", lambda: b"ADB")
+    assert hinge.screen() == b"ADB"
+
+
 def test_ascii_text_keeps_what_the_console_can_type():
     assert hinge.ascii_text("it’s “lovely” — wow… \U0001F60D ok") == 'it\'s "lovely" - wow... ok'
 

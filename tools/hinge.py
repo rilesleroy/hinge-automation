@@ -7,6 +7,7 @@ import random
 import re
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import time
@@ -121,8 +122,39 @@ def flick(back_ok):
     return dist > 0
 
 
+def adb_path():
+    which = shutil.which("adb")
+    if which:
+        return which
+    for sdk in (os.environ.get("HINGE_SDK_ROOT"), os.environ.get("ANDROID_HOME"), os.environ.get("ANDROID_SDK_ROOT"),
+                str(Path.home() / "Library" / "Android" / "sdk")):
+        if sdk:
+            candidate = Path(sdk) / "platform-tools" / "adb"
+            if candidate.exists():
+                return str(candidate)
+    return None
+
+
+def device_png():
+    """Screenshot straight from the emulator, so macOS Screen Recording is not needed."""
+    path = adb_path()
+    if not path:
+        raise RuntimeError("adb not found - install Android platform-tools")
+    run = subprocess.run([path, "-s", f"emulator-{PORT}", "exec-out", "screencap", "-p"],
+                         capture_output=True, timeout=30)
+    if run.returncode != 0 or not run.stdout.startswith(b"\x89PNG"):
+        detail = (run.stderr or run.stdout).decode("utf-8", "replace").strip()
+        raise RuntimeError(f"adb screencap failed: {detail[:200]}")
+    return run.stdout
+
+
 def screen():
-    return window_png(f"{WINDOW}:{PORT}")
+    if os.environ.get("HINGE_CAPTURE", "").strip().lower() == "adb":
+        return device_png()
+    try:
+        return window_png(f"{WINDOW}:{PORT}")
+    except Exception:
+        return device_png()
 
 
 def frame(png):
