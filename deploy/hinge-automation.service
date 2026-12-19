@@ -1,0 +1,31 @@
+[Unit]
+Description=Hinge automation dashboard (headless Linux)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Edit User and WorkingDirectory for this machine.
+User=hinge
+Group=hinge
+WorkingDirectory=/opt/hinge-automation
+Environment=HINGE_AVD=Medium_Phone_API_35
+Environment=HINGE_DASHBOARD_HOST=127.0.0.1
+Environment=HINGE_DASHBOARD_PORT=8765
+Environment=HINGE_XVFB_DISPLAY=99
+Environment=ANDROID_HOME=/opt/android-sdk
+# Bind to a Tailscale or LAN address only after setting a token:
+# Environment=HINGE_DASHBOARD_HOST=0.0.0.0
+# Environment=HINGE_DASHBOARD_TOKEN=change-me
+EnvironmentFile=-/opt/hinge-automation/.env
+ExecStart=/opt/hinge-automation/scripts/run-linux-headless.sh
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=0
+KillMode=mixed
+
+# The emulator needs KVM. Add the service user to the kvm group.
+SupplementaryGroups=kvm
+
+[Install]
+WantedBy=multi-user.target

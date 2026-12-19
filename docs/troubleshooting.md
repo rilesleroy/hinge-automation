@@ -8,7 +8,7 @@ again.
 
 | Message | Likely cause | What to do |
 | --- | --- | --- |
-| `ConnectionRefusedError` on start | Emulator not running, or console on another port | Start it with `.\run-hinge.ps1`; set `HINGE_CONSOLE_PORT` if the serial is not `emulator-5554` |
+| `ConnectionRefusedError` on start | Emulator not running, or console on another port | Start it with `.\run-hinge.ps1` or `./run-hinge.sh`; set `HINGE_CONSOLE_PORT` if the serial is not `emulator-5554` |
 | `FileNotFoundError: ...emulator_console_auth_token` | Emulator never booted on this account | Boot it once with `.\run-hinge.ps1` |
 | `emulator console rejected an event` | Console refused a command | Restart the emulator |
 | `no photos found - is a profile on screen?` | Not on Discover, or the window is covered | Open Discover; move other windows off the emulator |
@@ -26,6 +26,9 @@ again.
 
 The emulator window is minimized, or its title does not match `HINGE_AVD`.
 Restore the window; other windows may cover it, but it must not be minimized.
+
+On Linux, confirm `DISPLAY` points at X11 or Xvfb. A Wayland session without
+X11 cannot capture the window. On macOS, grant Screen Recording permission.
 
 ## Emulator
 
@@ -54,7 +57,8 @@ Restore the window; other windows may cover it, but it must not be minimized.
 | `vision model failed (...); using a line from prompts.txt` | The model call failed and the like went out with a list line. Check the provider and key in `.env`, or that `claude` works in a terminal |
 | `set ANTHROPIC_API_KEY or OPENAI_API_KEY, or install the claude CLI` on start | `--model` found no provider. Set one in `.env` |
 | Page shows "Emulator window not found" | Start the emulator; check `HINGE_AVD` matches its name |
-| `OSError: [WinError 10048]` when starting `ui.py` | Port 8765 is in use. Pass `--port 9000` |
+| Dashboard returns 401 | `HINGE_DASHBOARD_TOKEN` is set. Enter the token on the login form |
+| Port 8765 is in use | Pass `--port 9000` |
 
 ## After a Hinge update
 

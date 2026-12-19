@@ -23,7 +23,7 @@ your screen ──hotkey──► window grab ──► vision model
 
 From the repository root:
 
-```powershell
+```bash
 pip install uv
 uv sync
 ```
@@ -48,6 +48,11 @@ With the emulator from [getting-started.md](getting-started.md):
 ```powershell
 .\run-hinge.ps1 -Capture   # listen for Ctrl+Alt+H, capture the emulator window
 .\run-hinge.ps1 -Once      # one capture, then exit
+```
+
+```bash
+./run-hinge.sh --capture
+./run-hinge.sh --once
 ```
 
 Or call the script directly:

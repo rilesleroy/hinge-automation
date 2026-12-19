@@ -7,7 +7,7 @@ setup it was tuned on. Other setups may work but are not tested.
 
 | Part | Supported | Why it matters |
 | --- | --- | --- |
-| OS | Windows 11 | Window capture and window placement use Win32 APIs |
+| OS | Windows 11, Linux (X11 or Xvfb) or macOS | Window capture is platform-specific; see [linux.md](linux.md) and [macos.md](macos.md) |
 | Emulator | Android Studio emulator | Touch and typing go through its console on `127.0.0.1:5554` |
 | Device profile | Medium Phone, 1080x2400 | Coordinates and pixel checks assume this screen shape |
 | System image | API 35, Google Play | Hinge installs from the Play Store; no root needed |
@@ -25,7 +25,7 @@ mirrored phone; see [capture.md](capture.md).
 
 ## 1. Install the tools
 
-```powershell
+```bash
 git clone https://github.com/CandyButcher27/hinge-automation.git
 cd hinge-automation
 pip install uv
@@ -59,7 +59,9 @@ $env:HINGE_AVD = "My_AVD_Name"
 ```
 
 `run-hinge.ps1` looks for the SDK in `%LOCALAPPDATA%\Android\Sdk`. Pass
-`-SdkRoot <path>` if yours is elsewhere.
+`-SdkRoot <path>` if yours is elsewhere. On Linux and macOS, `./run-hinge.sh`
+looks at `HINGE_SDK_ROOT`, `ANDROID_HOME`, `~/Android/Sdk` and
+`~/Library/Android/sdk`.
 
 ## 3. Boot it and install Hinge
 
@@ -68,11 +70,17 @@ $env:HINGE_AVD = "My_AVD_Name"
 .\run-hinge.ps1 -Install   # first time only: opens the Play Store page for Hinge
 ```
 
+```bash
+./run-hinge.sh
+./run-hinge.sh --install
+```
+
 Sign in to the Play Store in the emulator, tap **Install**, then open Hinge and
 sign in to your own account. Leave Hinge on the **Discover** tab.
 
-The emulator writes its console token to `%USERPROFILE%\.emulator_console_auth_token`
-on first boot. `hinge.py` reads that file to connect.
+The emulator writes its console token to `~/.emulator_console_auth_token`
+(`%USERPROFILE%\.emulator_console_auth_token` on Windows) on first boot.
+`hinge.py` reads that file to connect.
 
 ## 4. Add your comments and settings
 
@@ -86,9 +94,9 @@ To use an API instead, set `HINGE_PROVIDER` and the matching key there.
 
 ## 5. Run
 
-```powershell
-uv run python tools\ui.py                  # web front end
-uv run python tools\hinge.py run --cap 1   # or the terminal
+```bash
+uv run python tools/ui.py                  # web dashboard
+uv run python tools/hinge.py run --cap 1   # or the terminal
 ```
 
 Keep the emulator window open. Other windows may cover it, but do not minimize

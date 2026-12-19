@@ -5,10 +5,14 @@
 | Path | Language | Role |
 | --- | --- | --- |
 | `tools/hinge.py` | Python | Drives the emulator: scrolls, finds photos, types comments, sends likes |
-| `tools/ui.py`, `tools/ui.html` | Python, HTML | Local web front end: live screen, settings, y/n/q, comment editor, log |
-| `capture/hinge_capture.py` | Python | Window capture, `.env` loading, vision model calls, and the opener hotkey |
+| `tools/ui.py`, `tools/ui.html` | Python, HTML | Web dashboard: live screen, host health, settings, y/n/q, prompts, history |
+| `tools/launcher.py` | Python | Finds the SDK, boots the emulator, reports host health |
+| `capture/hinge_capture.py` | Python | `.env` loading, vision model calls, and the opener hotkey |
+| `capture/desktop.py` | Python | Window capture on Windows, Linux X11/Xvfb and macOS |
 | `dating-assistant/` | TypeScript | Local MCP server over the shared SQLite database |
-| `run-hinge.ps1` | PowerShell | Boots the emulator, sizes its window, installs Hinge, starts the hotkey |
+| `run-hinge.ps1` | PowerShell | Windows launcher: boots the emulator, sizes its window, installs Hinge |
+| `run-hinge.sh` | bash | Linux and macOS launcher |
+| `scripts/run-linux-headless.sh` | bash | Xvfb + KVM + emulator + dashboard |
 | `prompts.txt` | text | Comment pool for likes |
 
 ```
@@ -43,14 +47,23 @@ frame is the same host-side window grab the tool uses.
 
 Hinge sets `FLAG_SECURE`, so `adb exec-out screencap` returns black frames and
 the UI exposes no text to `uiautomator`. The only source is the pixels of the
-emulator window on the Windows host.
+emulator window on the host.
 
 `screen()` finds the window titled `Android Emulator - <AVD>:<port>` and asks
-Windows to render its client area into memory (`PrintWindow` with
-`PW_RENDERFULLCONTENT`, in `window_png()`). That works while other windows cover
-the emulator; it fails only when the emulator is minimized. `frame()` scales every grab
-to 415x923 so all pixel checks work at one scale, whatever the window size.
-Device coordinates are frame coordinates times about 2.6 (`SX`, `SY`).
+`capture/desktop.py` for a PNG:
+
+- **Windows:** `PrintWindow` with `PW_RENDERFULLCONTENT` into the client area.
+  That works while other windows cover the emulator; it fails only when the
+  emulator is minimized.
+- **Linux:** X11 or Xvfb. The window is found with `xwininfo` / `xdotool`, then
+  captured with `import`, `mss`, `ffmpeg` or `xwd`. Wayland without an X11
+  `DISPLAY` is rejected with a clear error.
+- **macOS:** Quartz or AppleScript window lookup, then `screencapture -l`.
+  Screen Recording permission is required.
+
+`frame()` scales every grab to 415x923 so all pixel checks work at one scale,
+whatever the window size. Device coordinates are frame coordinates times about
+2.6 (`SX`, `SY`).
 
 ## Finding things on screen
 
@@ -85,7 +98,7 @@ tool needs positions on the whole page, not just on screen.
 ## Sending input
 
 All input goes over a TCP connection to the emulator console, authenticated
-with `%USERPROFILE%\.emulator_console_auth_token`.
+with `~/.emulator_console_auth_token`.
 
 - Touches: `event send EV_ABS:ABS_MT_...` multi-touch events, positions scaled
   to the 0-32767 range, ending in `EV_SYN:0:0`.
